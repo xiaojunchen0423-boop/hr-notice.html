@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HR节假日通知生成器</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:#f5f5f3;color:#1a1a1a;min-height:100vh;padding:2rem 1rem}
+h1{font-size:18px;font-weight:500;color:#333;margin-bottom:1.5rem;display:flex;align-items:center;gap:8px}
+h1 span{font-size:12px;font-weight:400;color:#999;margin-left:4px}
+.wrap{max-width:960px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;align-items:start}
+@media(max-width:620px){.wrap{grid-template-columns:1fr}}
+.panel{background:#fff;border:1px solid #e8e6e0;border-radius:12px;padding:1.25rem}
+.panel-title{font-size:13px;font-weight:500;color:#888;margin-bottom:1rem;display:flex;align-items:center;gap:6px}
+.panel-title svg{opacity:.6}
+.form-row{margin-bottom:13px}
+.form-row label{display:block;font-size:13px;color:#666;margin-bottom:5px}
+.form-row input,.form-row select{width:100%;font-size:14px;padding:7px 10px;border:1px solid #ddd;border-radius:7px;outline:none;background:#fff;color:#1a1a1a;transition:border-color .15s}
+.form-row input:focus,.form-row select:focus{border-color:#888}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.divider{border:none;border-top:1px solid #f0ede8;margin:.9rem 0}
+.auto-badge{display:inline-flex;align-items:center;gap:3px;font-size:11px;padding:2px 7px;border-radius:999px;background:#e8f5e9;color:#2e7d32;margin-left:5px;vertical-align:middle}
+.workday-tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:999px;background:#fff8e1;color:#b07000;margin:2px 2px 0 0;border:1px solid #ffe082}
+.workday-area{margin-top:4px;min-height:18px}
+.preview-box{white-space:pre-wrap;font-size:13px;line-height:1.9;color:#222;min-height:200px;font-family:"SimSun","STSong",serif}
+.btn-row{display:flex;gap:8px;margin-top:1rem;flex-wrap:wrap}
+.btn-row button{font-size:13px;padding:7px 14px;border:1px solid #ccc;border-radius:7px;background:#fff;color:#333;cursor:pointer;display:flex;align-items:center;gap:5px;transition:background .12s,border-color .12s}
+.btn-row button:hover{background:#f5f5f5;border-color:#aaa}
+.btn-row button:active{transform:scale(.98)}
+.tip{font-size:12px;color:#999;margin-top:5px;min-height:16px}
+.day-pill{display:inline-block;font-size:11px;padding:2px 9px;border-radius:999px;background:#e3f0fb;color:#1565c0;margin-left:6px}
+.source-note{font-size:11px;color:#aaa;margin-top:.5rem}
+.lunar-note{font-size:12px;color:#aaa;margin-top:3px}
+</style>
+</head>
+<body>
+<h1>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+  HR 节假日通知生成器
+  <span>数据来源：国务院办公厅官方通知</span>
+</h1>
+
+<div class="wrap">
+<div class="panel">
+  <div class="panel-title">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+    填写通知信息
+  </div>
+
+  <div class="form-row">
+    <label>公司名称</label>
+    <input type="text" id="company" placeholder="例：XX科技有限公司" oninput="render()">
+  </div>
+
+  <div class="row2">
+    <div class="form-row">
+      <label>年份</label>
+      <select id="year" onchange="onYearChange()">
+        <option value="2025">2025年</option>
+        <option value="2026" selected>2026年</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>节日</label>
+      <select id="holiday" onchange="onHolidayChange()"></select>
+    </div>
+  </div>
+
+  <div class="form-row">
+    <label>放假开始 <span class="auto-badge" id="badge-start" style="display:none">✦ 已自动填入</span></label>
+    <input type="date" id="start" oninput="clearBadges();render()">
+    <div class="lunar-note" id="lunar-start"></div>
+  </div>
+  <div class="form-row">
+    <label>放假结束 <span class="auto-badge" id="badge-end" style="display:none">✦ 已自动填入</span></label>
+    <input type="date" id="end" oninput="clearBadges();render()">
+    <div class="lunar-note" id="lunar-end"></div>
+  </div>
+  <div class="form-row">
+    <label>复工日期 <span class="auto-badge" id="badge-back" style="display:none">✦ 已自动填入</span></label>
+    <input type="date" id="back" oninput="clearBadges();render()">
+  </div>
+
+  <div class="form-row">
+    <label>补班日期 <span style="color:#bbb;font-size:12px">（如有，自动显示）</span></label>
+    <div class="workday-area" id="workday-tags"></div>
+    <div class="tip" id="workday-tip"></div>
+  </div>
+
+  <hr class="divider">
+
+  <div class="form-row">
+    <label>祝福语</label>
+    <input type="text" id="blessing" oninput="this.dataset.manual='1';render()">
+  </div>
+  <div class="form-row">
+    <label>发文日期</label>
+    <input type="date" id="issuedate" oninput="render()">
+  </div>
+  <div class="source-note" id="source-note"></div>
+</div>
+
+<div class="panel">
+  <div class="panel-title">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+    通知预览
+    <span class="day-pill" id="day-badge" style="display:none"></span>
+  </div>
+  <div class="preview-box" id="preview">请选择左侧年份和节日，通知将实时生成。</div>
+  <div class="btn-row">
+    <button onclick="copyText()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      一键复制
+    </button>
+    <button onclick="downloadTxt()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      下载 .txt
+    </button>
+    <button onclick="downloadHtml()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      下载 .html
+    </button>
+  </div>
+  <div class="tip" id="copy-tip"></div>
+</div>
+</div>
+
+<script>
+const WEEKDAYS_FULL=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+const DB={
+  2025:{
+    '元旦':  {start:'2025-01-01',end:'2025-01-01',back:'2025-01-02',workdays:[],lunarStart:'',lunarEnd:'',returnWord:'正常上班',blessing:'元旦快乐，新年新气象！',opener:'辞旧迎新话元旦，万象更新开新篇。元旦将至，根据相关规定，结合公司实际情况，'},
+    '春节':  {start:'2025-01-28',end:'2025-02-04',back:'2025-02-05',workdays:['2025-01-26','2025-02-08'],lunarStart:'农历除夕',lunarEnd:'农历正月初七',returnWord:'正式开工',blessing:'新春快乐，万事如意，蛇年大吉，阖家安康！',opener:'新春佳节将至，感谢您过去的辛苦劳作，为欢度中国传统新春佳节，根据相关规定，结合公司实际情况，'},
+    '清明节':{start:'2025-04-04',end:'2025-04-06',back:'2025-04-07',workdays:[],lunarStart:'',lunarEnd:'',returnWord:'正常上班',blessing:'清明时节，愿您春安，万事顺意。',opener:'清风拂面春意暖，又是一年清明时。清明节将至，根据相关规定，结合公司实际情况，'},
+    '劳动节':{start:'2025-05-01',end:'2025-05-05',back:'2025-05-06',workdays:['2025-04-27'],lunarStart:'',lunarEnd:'',returnWord:'正常上班',blessing:'劳动节快乐，感谢每一位辛勤付出的你！',opener:'五一劳动节来临，向每一位辛勤劳动者致敬，根据相关规定，结合公司实际情况，'},
+    '端午节':{start:'2025-05-31',end:'2025-06-02',back:'2025-06-03',workdays:[],lunarStart:'',lunarEnd:'',returnWord:'正常上班',blessing:'端午安康，阖家幸福。',opener:'粽叶飘香迎端午，岁岁安康喜乐长。端午将至，根据相关规定，结合公司实际情况，'},
+    '中秋节':{start:'2025-10-01',end:'2025-10-08',back:'2025-10-09',workdays:['2025-09-28','2025-10-11'],lunarStart:'',lunarEnd:'',returnWord:'正常上班',blessing:'中秋月圆，国庆同庆，阖家团圆！',opener:'金桂飘香迎中秋，华彩盛世庆国庆。节日将至，根据相关规定，结合公司实际情况，'},
+    '国庆节':{start:'2025-10-01',end:'2025-10-08',back:'2025-10-09',workdays:['2025-09-28','2025-10-11'],lunarStart:'',lunarEnd:'',returnWord:'正常上班',blessing:'国庆快乐，祝祖国繁荣昌盛！',opener:'华彩盛世迎国庆，举国欢腾共此时。国庆将至，根据相关规定，结合公司实际情况，'},
+  },
+  2026:{
+    '元旦':  {start:'2026-01-01',end:'2026-01-03',back:'2026-01-05',workdays:['2026-01-04'],lunarStart:'',lunarEnd:'',returnWord:'正常上班',blessing:'元旦快乐，新年新气象！',opener:'辞旧迎新话元旦，万象更新开新篇。元旦将至，根据相关规定，结合公司实际情况，'},
+    '春节':  {start:'2026-02-15',end:'2026-02-23',back:'2026-02-24',workdays:['2026-02-14','2026-02-28'],lunarStart:'农历腊月廿八',lunarEnd:'农历正月初七',returnWord:'正式开工',blessing:'春节快乐，万事如意，马年大吉，阖家安康！',opener:'蛇舞辞旧岁，马踏迎新春。新春佳节将至，感谢您过去的辛苦劳作，为欢度中国传统新春佳节，根据相关规定，结合公司实际情况，'},
+    '清明节':{start:'2026-04-04',end:'2026-04-06',back:'2026-04-07',workdays:[],lunarStart:'',lunarEnd:'',returnWord:'正常上班',blessing:'清明时节，愿您春安，万事顺意。',opener:'清风拂面春意暖，又是一年清明时。清明节将至，根据相关规定，结合公司实际情况，'},
+    '劳动节':{start:'2026-05-01',end:'2026-05-05',back:'2026-05-06',workdays:['2026-05-09'],lunarStart:'',lunarEnd:'',returnWord:'正常上班',blessing:'劳动节快乐，感谢每一位辛勤付出的你！',opener:'五一劳动节来临，向每一位辛勤劳动者致敬，根据相关规定，结合公司实际情况，'},
+    '端午节':{start:'2026-06-19',end:'2026-06-21',back:'2026-06-22',workdays:[],lunarStart:'',lunarEnd:'',returnWord:'正常上班',blessing:'端午安康，阖家幸福。',opener:'粽叶飘香迎端午，岁岁安康喜乐长。端午将至，根据相关规定，结合公司实际情况，'},
+    '中秋节':{start:'2026-09-25',end:'2026-09-27',back:'2026-09-28',workdays:[],lunarStart:'',lunarEnd:'',returnWord:'正常上班',blessing:'中秋月圆，阖家团圆。',opener:'金桂飘香迎中秋，皓月当空照人间。中秋节将至，根据相关规定，结合公司实际情况，'},
+    '国庆节':{start:'2026-10-01',end:'2026-10-07',back:'2026-10-08',workdays:['2026-09-20','2026-10-10'],lunarStart:'',lunarEnd:'',returnWord:'正常上班',blessing:'国庆快乐，祝祖国繁荣昌盛！',opener:'华彩盛世迎国庆，举国欢腾共此时。国庆将至，根据相关规定，结合公司实际情况，'},
+  }
+};
+const SOURCE={2025:'数据来源：国务院办公厅关于2025年部分节假日安排的通知',2026:'数据来源：国务院办公厅关于2026年部分节假日安排的通知（2025年11月4日）'};
+
+function buildHolidayOptions(){
+  const yr=+document.getElementById('year').value;
+  const sel=document.getElementById('holiday');
+  const cur=sel.value;
+  sel.innerHTML='';
+  Object.keys(DB[yr]).forEach(name=>{
+    const o=document.createElement('option');
+    o.value=name;o.textContent=name;
+    if(name===cur)o.selected=true;
+    sel.appendChild(o);
+  });
+}
+function onYearChange(){buildHolidayOptions();onHolidayChange();}
+function onHolidayChange(){
+  const yr=+document.getElementById('year').value;
+  const name=document.getElementById('holiday').value;
+  const d=DB[yr][name];if(!d)return;
+  document.getElementById('start').value=d.start;
+  document.getElementById('end').value=d.end;
+  document.getElementById('back').value=d.back;
+  ['start','end','back'].forEach(id=>document.getElementById('badge-'+id).style.display='inline-flex');
+  const b=document.getElementById('blessing');
+  if(!b.dataset.manual)b.value=d.blessing;
+  renderWorkdays(d.workdays);
+  document.getElementById('lunar-start').textContent=d.lunarStart?'农历：'+d.lunarStart:'';
+  document.getElementById('lunar-end').textContent=d.lunarEnd?'农历：'+d.lunarEnd:'';
+  document.getElementById('source-note').textContent=SOURCE[yr]||'';
+  render();
+}
+function clearBadges(){['start','end','back'].forEach(id=>document.getElementById('badge-'+id).style.display='none');}
+function renderWorkdays(arr){
+  const area=document.getElementById('workday-tags');
+  const tip=document.getElementById('workday-tip');
+  area.innerHTML='';
+  if(!arr||!arr.length){tip.textContent='本节假日无需补班';return;}
+  tip.textContent='';
+  arr.forEach(d=>{const s=document.createElement('span');s.className='workday-tag';s.textContent=fmtShort(d);area.appendChild(s);});
+}
+function fmtDate(s){if(!s)return'';const[y,m,d]=s.split('-');return y+'年'+m+'月'+d+'日';}
+function fmtShort(s){if(!s)return'';const dt=new Date(s+'T00:00:00');return fmtDate(s)+'（'+WEEKDAYS_FULL[dt.getDay()]+'）';}
+function dayCount(s,e){if(!s||!e)return 0;return Math.max(0,Math.round((new Date(e+'T00:00:00')-new Date(s+'T00:00:00'))/86400000)+1);}
+function getCurrent(){const yr=+document.getElementById('year').value;const name=document.getElementById('holiday').value;return(DB[yr]&&DB[yr][name])||{};}
+function render(){
+  const d=getCurrent();
+  const company=document.getElementById('company').value.trim();
+  const name=document.getElementById('holiday').value;
+  const start=document.getElementById('start').value;
+  const end=document.getElementById('end').value;
+  const back=document.getElementById('back').value;
+  const blessing=document.getElementById('blessing').value.trim();
+  const issuedate=document.getElementById('issuedate').value;
+  const year=start?new Date(start+'T00:00:00').getFullYear():+document.getElementById('year').value;
+  const days=dayCount(start,end);
+  const badge=document.getElementById('day-badge');
+  if(days>0){badge.style.display='inline-block';badge.textContent='共 '+days+' 天';}else badge.style.display='none';
+  const issueFmt=issuedate?issuedate.replace(/(\d{4})-(\d{2})-(\d{2})/,'$1年$2月$3日'):'______年__月__日';
+  const returnWord=d.returnWord||'正常上班';
+  const workdays=d.workdays||[];
+  const opener=d.opener||'节日将至，根据相关规定，结合公司实际情况，';
+  let timeLine='';
+  if(start&&end){
+    const startDt=new Date(start+'T00:00:00');
+    const endDt=new Date(end+'T00:00:00');
+    const startStr=d.lunarStart?fmtDate(start)+'（'+d.lunarStart+'）':fmtDate(start)+'（'+WEEKDAYS_FULL[startDt.getDay()]+'）';
+    const endStr=d.lunarEnd?fmtDate(end)+'（'+d.lunarEnd+'）':fmtDate(end)+'（'+WEEKDAYS_FULL[endDt.getDay()]+'）';
+    timeLine=year+'年'+startStr+'至'+endStr+'，共计'+days+'天。';
+  }else{timeLine='______至______，共计__天。';}
+  let workdayLine='';
+  if(workdays.length===1)workdayLine='其中：'+fmtShort(workdays[0])+'，正常上班。';
+  else if(workdays.length>1)workdayLine='其中：'+workdays.map(fmtShort).join('、')+'，正常上班。';
+  const backLine=back?fmtDate(back)+'（'+WEEKDAYS_FULL[new Date(back+'T00:00:00').getDay()]+'），'+returnWord+'。':'______，'+returnWord+'。';
+  const lines=[
+    '关于'+year+'年'+name+'放假通知','',
+    '致：全体员工','',
+    opener+'现将'+year+'年'+name+'放假安排通知如下：','',
+    '一、放假时间','',
+    timeLine+(workdayLine?workdayLine:'')+backLine,'',
+    '二、注意事项','',
+    '1. 各部门在放假期间如有涉及节假日加班安排，请提前通过项目管理系统申请。',
+    '2. 放假离开前一天请整理好各自工位，并检查好电源，靠近门窗的同事检查好门窗是否紧闭，做好防火防盗措施。',
+    '3. 在放假期间，请大家注意个人健康和安全，合理安排假期活动。如遇紧急情况，请及时与人事行政部联系。','',
+    '特此通知！请各位互相知照。','',
+    '预祝各位小伙伴：',
+    (blessing||'______'),'',
+    '                                人事行政部',
+    '                                '+issueFmt,
+  ];
+  if(company)lines.push('\n公司名称：'+company);
+  document.getElementById('preview').textContent=lines.join('\n').trim();
+}
+function getText(){return document.getElementById('preview').textContent;}
+function copyText(){
+  const t=getText();if(!t||t.startsWith('请选择'))return;
+  navigator.clipboard.writeText(t).then(()=>{
+    const tip=document.getElementById('copy-tip');tip.textContent='✓ 已复制到剪贴板';
+    setTimeout(()=>{tip.textContent='';},2500);
+  });
+}
+function downloadTxt(){
+  const t=getText();if(!t||t.startsWith('请选择'))return;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([t],{type:'text/plain;charset=utf-8'}));
+  a.download=document.getElementById('holiday').value+'放假通知.txt';a.click();
+}
+function downloadHtml(){
+  const t=getText();if(!t||t.startsWith('请选择'))return;
+  const esc=t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const html='<!DOCTYPE html><html lang="zh"><head><meta charset="UTF-8"><title>'+document.getElementById('holiday').value+'放假通知</title><style>body{font-family:"SimSun","STSong",serif;max-width:800px;margin:60px auto;padding:0 2rem;line-height:2;font-size:16px}pre{white-space:pre-wrap;font-family:inherit}</style></head><body><pre>'+esc+'</pre></body></html>';
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+  a.download=document.getElementById('holiday').value+'放假通知.html';a.click();
+}
+buildHolidayOptions();
+document.getElementById('issuedate').value=new Date().toISOString().slice(0,10);
+onHolidayChange();
+</script>
+</body>
+</html>
